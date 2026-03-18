@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Equipment Invoice Margins Dashboard — 2025/2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f4f0;
+    --bg-tertiary: #eeede8;
+    --text-primary: #1a1a18;
+    --text-secondary: #5a5955;
+    --text-tertiary: #8c8b85;
+    --border: rgba(0,0,0,0.1);
+    --border-soft: rgba(0,0,0,0.06);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --blue: #378ADD;
+    --green: #1D9E75;
+    --amber: #EF9F27;
+    --red: #D85A30;
+    --info-bg: #E6F1FB;
+    --info-text: #185FA5;
+    --warn-bg: #FAEEDA;
+    --warn-text: #854F0B;
+    --success-bg: #EAF3DE;
+    --success-text: #3B6D11;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1e1e1c;
+      --bg-secondary: #2a2a27;
+      --bg-tertiary: #242421;
+      --text-primary: #e8e6de;
+      --text-secondary: #a8a69e;
+      --text-tertiary: #6e6c65;
+      --border: rgba(255,255,255,0.1);
+      --border-soft: rgba(255,255,255,0.06);
+      --info-bg: #0c2d4a;
+      --info-text: #85B7EB;
+      --warn-bg: #3a2a0a;
+      --warn-text: #FAC775;
+      --success-bg: #1a2e0a;
+      --success-text: #C0DD97;
+    }
+  }
+
+  body {
+    font-family: -apple-system, 'Helvetica Neue', Helvetica, sans-serif;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  header {
+    background: var(--bg-primary);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -.01em;
+  }
+
+  header span {
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 24px;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 700px) {
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .charts-row { grid-template-columns: 1fr !important; }
+    header { padding: 14px 16px; }
+    .container { padding: 16px 12px; }
+  }
+
+  .metric {
+    background: var(--bg-primary);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    border: 1px solid var(--border-soft);
+  }
+
+  .metric-label { font-size: 11px; color: var(--text-tertiary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+  .metric-value { font-size: 24px; font-weight: 600; line-height: 1; margin-bottom: 4px; }
+  .metric-sub { font-size: 11px; color: var(--text-tertiary); }
+  .metric-sub.up { color: var(--success-text); }
+  .metric-sub.down { color: var(--red); }
+
+  .tabs {
+    display: flex;
+    gap: 2px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    padding: 3px;
+    margin-bottom: 18px;
+    width: fit-content;
+  }
+
+  .tab {
+    font-size: 13px;
+    padding: 6px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    border: none;
+    background: none;
+    font-family: inherit;
+    transition: background .15s, color .15s;
+  }
+
+  .tab:hover { color: var(--text-primary); }
+
+  .tab.active {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-weight: 500;
+    border: 1px solid var(--border);
+  }
+
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+  }
+
+  .card-title { font-size: 13px; font-weight: 500; margin-bottom: 3px; }
+  .card-sub { font-size: 11px; color: var(--text-tertiary); margin-bottom: 14px; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  .rep-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rep-card { background: var(--bg-secondary); border-radius: var(--radius-md); padding: 12px 14px; }
+  .rep-name { font-size: 13px; font-weight: 500; margin-bottom: 10px; }
+  .progress-row { margin-bottom: 8px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+  .progress-bar { height: 5px; border-radius: 3px; background: var(--bg-tertiary); overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-size: 11px; font-weight: 500; color: var(--text-tertiary); border-bottom: 1px solid var(--border); padding: 7px 8px; text-transform: uppercase; letter-spacing: .05em; }
+  td { padding: 8px 8px; border-bottom: 1px solid var(--border-soft); color: var(--text-primary); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg-secondary); }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+  .badge-new { background: var(--info-bg); color: var(--info-text); }
+  .badge-used { background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border); }
+  .badge-pending { background: var(--warn-bg); color: var(--warn-text); }
+
+  .full-card { margin-bottom: 14px; }
+  .overflow-x { overflow-x: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Equipment Invoice Margins</h1>
+  <span>2025 Closed · 2026 YTD · Pre-Order Pipeline</span>
+</header>
+
+<div class="container">
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">2025 Total Revenue</div>
+      <div class="metric-value">$6.19M</div>
+      <div class="metric-sub">27 line items booked</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">2025 Gross Profit</div>
+      <div class="metric-value">$946K</div>
+      <div class="metric-sub up">15.3% blended margin</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">2026 YTD Booked</div>
+      <div class="metric-value">$2.30M</div>
+      <div class="metric-sub up">9.7% margin (booked)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">2026 Pre-Order Pipeline</div>
+      <div class="metric-value">$6.23M</div>
+      <div class="metric-sub">8.4% blended margin</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('overview')">Overview</button>
+    <button class="tab" onclick="showTab('deals2025')">2025 Deals</button>
+    <button class="tab" onclick="showTab('deals2026')">2026 YTD</button>
+    <button class="tab" onclick="showTab('preorders')">Pre-Orders</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="tab-overview">
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-title">Revenue by month (2025)</div>
+        <div class="card-sub">Net revenue vs gross profit ($K)</div>
+        <div class="legend">
+          <span><span class="dot" style="background:#378ADD"></span>Revenue</span>
+          <span><span class="dot" style="background:#1D9E75"></span>Gross profit</span>
+        </div>
+        <div style="position:relative;height:180px"><canvas id="c1"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Margin % by deal (2025)</div>
+        <div class="card-sub">Gross margin per invoice line</div>
+        <div style="position:relative;height:210px"><canvas id="c2"></canvas></div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-title">2026 revenue snapshot</div>
+        <div class="card-sub">Booked vs pending vs pre-order pipeline ($K)</div>
+        <div class="legend">
+          <span><span class="dot" style="background:#378ADD"></span>Booked</span>
+          <span><span class="dot" style="background:#EF9F27"></span>Pending</span>
+          <span><span class="dot" style="background:#9FE1CB"></span>Pre-orders</span>
+        </div>
+        <div style="position:relative;height:160px"><canvas id="c3"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Sales rep performance (2025)</div>
+        <div class="card-sub">Revenue and margin by rep</div>
+        <div class="rep-grid" style="margin-top:8px">
+          <div class="rep-card">
+            <div class="rep-name">Larry</div>
+            <div class="progress-row">
+              <div class="progress-label"><span>Revenue</span><span>$4.74M</span></div>
+              <div class="progress-bar"><div class="progress-fill" style="width:77%;background:#378ADD"></div></div>
+            </div>
+            <div class="progress-row">
+              <div class="progress-label"><span>Margin</span><span>15.8%</span></div>
+              <div class="progress-bar"><div class="progress-fill" style="width:79%;background:#1D9E75"></div></div>
+            </div>
+          </div>
+          <div class="rep-card">
+            <div class="rep-name">Tyler</div>
+            <div class="progress-row">
+              <div class="progress-label"><span>Revenue</span><span>$1.45M</span></div>
+              <div class="progress-bar"><div class="progress-fill" style="width:23%;background:#378ADD"></div></div>
+            </div>
+            <div class="progress-row">
+              <div class="progress-label"><span>Margin</span><span>14.1%</span></div>
+              <div class="progress-bar"><div class="progress-fill" style="width:70%;background:#1D9E75"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Pre-order pipeline by customer (2026)</div>
+      <div class="card-sub">Revenue and expected gross profit ($K)</div>
+      <div class="legend">
+        <span><span class="dot" style="background:#378ADD"></span>Revenue</span>
+        <span><span class="dot" style="background:#1D9E75"></span>Gross profit</span>
+      </div>
+      <div style="position:relative;height:200px"><canvas id="c4"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 2025 DEALS -->
+  <div id="tab-deals2025" style="display:none">
+    <div class="card full-card">
+      <div class="card-title" style="margin-bottom:14px">2025 closed deals</div>
+      <div class="overflow-x">
+        <table>
+          <thead><tr>
+            <th>Month</th><th>Invoice</th><th>Description</th><th>Customer</th><th>Rep</th>
+            <th style="text-align:right">Revenue ($K)</th><th style="text-align:right">GP ($K)</th><th style="text-align:right">Margin</th>
+          </tr></thead>
+          <tbody id="table2025"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2026 YTD -->
+  <div id="tab-deals2026" style="display:none">
+    <div class="card full-card">
+      <div class="card-title" style="margin-bottom:14px">2026 YTD sales</div>
+      <div class="overflow-x">
+        <table>
+          <thead><tr>
+            <th>Month</th><th>Invoice</th><th>Description</th><th>Customer</th><th>Rep</th><th>Type</th>
+            <th style="text-align:right">Revenue ($K)</th><th style="text-align:right">Margin</th>
+          </tr></thead>
+          <tbody id="table2026"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRE-ORDERS -->
+  <div id="tab-preorders" style="display:none">
+    <div class="metrics" style="margin-bottom:18px">
+      <div class="metric">
+        <div class="metric-label">Total Pre-Order Revenue</div>
+        <div class="metric-value">$6.23M</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Expected Gross Profit</div>
+        <div class="metric-value">$524K</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Blended Margin</div>
+        <div class="metric-value">8.4%</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Customers</div>
+        <div class="metric-value">5</div>
+      </div>
+    </div>
+    <div class="card full-card">
+      <div class="card-title" style="margin-bottom:14px">2026 pre-order detail</div>
+      <div class="overflow-x">
+        <table>
+          <thead><tr>
+            <th>Description</th><th>Customer</th><th>Rep</th><th>Delivery</th>
+            <th style="text-align:right">Revenue ($K)</th><th style="text-align:right">GP ($K)</th><th style="text-align:right">Margin</th>
+          </tr></thead>
+          <tbody id="tablePreOrders"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const textColor = isDark ? '#a8a69e' : '#5a5955';
+const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)';
+
+const data2025 = [
+  {month:'August',invoice:'E00798',desc:'2024 Jag 990',customer:'C&H (Simpson)',rep:'Larry',rev:713.4,gp:103.45,margin:.145},
+  {month:'August',invoice:'E00798',desc:'2025 Orbis 900',customer:'C&H (Simpson)',rep:'Larry',rev:215,gp:12.88,margin:.060},
+  {month:'August',invoice:'E00800',desc:'2022 Jag 990',customer:'C&H (Simpson)',rep:'Larry',rev:475,gp:89.40,margin:.188},
+  {month:'August',invoice:'E00800',desc:'Orbis 900',customer:'C&H (Simpson)',rep:'Larry',rev:165,gp:34.28,margin:.208},
+  {month:'August',invoice:'E01018',desc:'New Disco 9700',customer:'Armstrong',rep:'Tyler',rev:162,gp:23.17,margin:.143},
+  {month:'August',invoice:'E01018',desc:'New Disco 3600',customer:'Armstrong',rep:'Tyler',rev:48,gp:5.19,margin:.108},
+  {month:'August',invoice:'E00804',desc:'2018 Jag 980',customer:'Hugo Frias',rep:'Larry',rev:40,gp:0,margin:0},
+  {month:'September',invoice:'E00812',desc:'2021 Jag 990',customer:'Kroskob Bros',rep:'Larry',rev:435,gp:77.17,margin:.177},
+  {month:'September',invoice:'E00812',desc:'2021 CLAAS 750',customer:'Kroskob Bros',rep:'Larry',rev:48,gp:0,margin:0},
+  {month:'September',invoice:'E00805',desc:'2023 Disco 9700',customer:'Wildcat',rep:'Larry',rev:100,gp:10,margin:.100},
+  {month:'September',invoice:'E00805',desc:'Used Front Mower',customer:'Wildcat',rep:'Larry',rev:35,gp:10,margin:.286},
+  {month:'September',invoice:'E00807',desc:'2018 980',customer:'Platte River',rep:'Larry',rev:160.5,gp:48.75,margin:.304},
+  {month:'September',invoice:'E00807',desc:'2012 Cornhead',customer:'Platte River',rep:'Larry',rev:25,gp:0,margin:0},
+  {month:'September',invoice:'E00808',desc:'Scherer KP',customer:'Schnorr Farms',rep:'Larry',rev:39,gp:7.71,margin:.198},
+  {month:'September',invoice:'E01020',desc:'MK Martin Cutter',customer:'Dan Ross',rep:'Tyler',rev:5.9,gp:.95,margin:.161},
+  {month:'October',invoice:'E00006',desc:'2025 Jag 990',customer:'Seewald',rep:'Larry',rev:680,gp:151.13,margin:.222},
+  {month:'October',invoice:'E00002',desc:'2024 Jag 990 w/KP',customer:'Sater',rep:'Larry',rev:658,gp:91.73,margin:.139},
+  {month:'October',invoice:'E00002',desc:'2025 Orbis 900',customer:'Sater',rep:'Larry',rev:215,gp:22.33,margin:.104},
+  {month:'October',invoice:'E00005',desc:'2020 DD660',customer:'Mesbergen',rep:'Larry',rev:52,gp:12,margin:.231},
+  {month:'October',invoice:'E00001',desc:'2022 12-30 Header',customer:'Beauprez',rep:'Tyler',rev:120,gp:26.85,margin:.224},
+  {month:'November',invoice:'E00011',desc:'2018 Jag 980',customer:'Sidwell AG',rep:'Larry',rev:151,gp:51.30,margin:.340},
+  {month:'December',invoice:'E00014',desc:'2025 Jag 990 50th',customer:'Pettinger',rep:'Larry',rev:725,gp:12.61,margin:.017},
+  {month:'December',invoice:'E00014',desc:'2024 Orbis 900',customer:'Pettinger',rep:'Larry',rev:215,gp:22.21,margin:.103},
+  {month:'December',invoice:'E00021',desc:'2021 Jag 980',customer:'Eco Farms',rep:'Larry',rev:368,gp:95.85,margin:.260},
+  {month:'December',invoice:'E00021',desc:'2021 Orbis 750',customer:'Eco Farms',rep:'Larry',rev:78,gp:3,margin:.038},
+  {month:'December',invoice:'E00016',desc:'2021 Lexion 7500',customer:'JD Burch',rep:'Larry',rev:265,gp:34.2,margin:.129},
+];
+
+const data2026 = [
+  {month:'January',invoice:'E00015',desc:'12-30 Combine Header',customer:'Chad Vandervorst',rep:'Tyler',type:'Used',rev:16,margin:.313},
+  {month:'January',invoice:'E00017',desc:'2023 PU380',customer:'4M Feeders Inc',rep:'Tyler',type:'Used',rev:45.5,margin:.121},
+  {month:'January',invoice:'E00032',desc:'2021 Orbis 750',customer:'Carlos Guzman',rep:'Larry',type:'Used',rev:18,margin:.444},
+  {month:'February',invoice:'E00047',desc:'2018 Orbis 900',customer:'Cal Lubben',rep:'Larry',type:'Used',rev:25,margin:-.053},
+  {month:'February',invoice:'E00016',desc:'2022 Jaguar 990',customer:'Billy Quint',rep:'Tyler',type:'Used',rev:535,margin:.112},
+  {month:'February',invoice:'E00036',desc:'2024 Jag 990 TT w/KP',customer:'Kroskob Bros',rep:'Larry',type:'New',rev:707,margin:.077},
+  {month:'February',invoice:'E00036',desc:'2024 Jag 990 TT w/KP',customer:'Kroskob Bros',rep:'Larry',type:'New',rev:698,margin:.077},
+  {month:'February',invoice:'E00036',desc:'2025 Orbis 900',customer:'Kroskob Bros',rep:'Larry',type:'New',rev:215,margin:.103},
+  {month:'February',invoice:'E00036',desc:'2022 PU380',customer:'Kroskob Bros',rep:'Larry',type:'Used',rev:36,margin:.439},
+  {month:'Pending',invoice:'E00040',desc:'2024 Xerion 5000',customer:'Schnorr',rep:'Demetrius',type:'New',rev:523.6,margin:.179},
+  {month:'Pending',invoice:'E00022',desc:'2025 Jaguar 1200',customer:'Dan Ruff',rep:'Kile',type:'New',rev:855,margin:null},
+  {month:'Pending',invoice:'E00022',desc:'2025 Orbis 10500',customer:'Dan Ruff',rep:'Kile',type:'New',rev:250,margin:null},
+  {month:'Pending',invoice:'E00022',desc:'2025 PU 4500',customer:'Dan Ruff',rep:'Kile',type:'New',rev:75,margin:null},
+];
+
+const preOrders = [
+  {desc:'2026 Jag 1200',customer:'Mesbergen',rep:'Larry',delivery:'TBD',rev:791,gp:87.25,margin:.110},
+  {desc:'2026 Orbis 10500',customer:'Mesbergen',rep:'Larry',delivery:'TBD',rev:253,gp:25.31,margin:.100},
+  {desc:'2026 PU 4500',customer:'Mesbergen',rep:'Larry',delivery:'TBD',rev:73.5,gp:7.38,margin:.100},
+  {desc:'2026 CL 9700',customer:'Mesbergen',rep:'Larry',delivery:'TBD',rev:175.5,gp:30.56,margin:.174},
+  {desc:'2026 CL 3600',customer:'Mesbergen',rep:'Larry',delivery:'TBD',rev:52,gp:8.93,margin:.172},
+  {desc:'2026 Jag 1200',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:760.7,gp:33.06,margin:.043},
+  {desc:'2026 Orbis 10500',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:245.8,gp:10.60,margin:.043},
+  {desc:'2026 PU4500',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:70.2,gp:3.12,margin:.044},
+  {desc:'2026 Jag 1200',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:760.7,gp:33.06,margin:.043},
+  {desc:'2026 Orbis 10500',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:245.8,gp:10.60,margin:.043},
+  {desc:'2026 PU4500',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:70.2,gp:3.12,margin:.044},
+  {desc:'2026 Jag 990 w/KP',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:640.8,gp:76.87,margin:.120},
+  {desc:'2026 Orbis 900',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:215.9,gp:9.79,margin:.045},
+  {desc:'2026 PU380',customer:'Armstrong',rep:'Tyler',delivery:'TBD',rev:52.8,gp:2.39,margin:.045},
+  {desc:'2026 Disco 9700',customer:'Kroskob Bros',rep:'Larry',delivery:'TBD',rev:175.5,gp:33.04,margin:.188},
+  {desc:'2026 Disco 9700',customer:'Kroskob Bros',rep:'Larry',delivery:'TBD',rev:175.5,gp:33.04,margin:.188},
+  {desc:'2026 Disco 3600',customer:'Kroskob Bros',rep:'Larry',delivery:'TBD',rev:52,gp:9.69,margin:.186},
+  {desc:'2026 Disco 3600',customer:'Kroskob Bros',rep:'Larry',delivery:'TBD',rev:52,gp:9.69,margin:.186},
+  {desc:'2026 Jag 1200',customer:'Burnett Land',rep:'Larry',delivery:'May–June',rev:819,gp:44.42,margin:.054},
+  {desc:'2026 Orbis 10500 Head',customer:'Burnett Land',rep:'Larry',delivery:'May–June',rev:250,gp:20.51,margin:.082},
+  {desc:'2026 PU 4500',customer:'Burnett Land',rep:'Larry',delivery:'May–June',rev:75.7,gp:7.58,margin:.100},
+  {desc:'2026 Disco 9700',customer:'Longs Peak Dairy',rep:'Larry',delivery:'March',rev:170,gp:18.06,margin:.106},
+  {desc:'2026 Disco 3600',customer:'Longs Peak Dairy',rep:'Larry',delivery:'March',rev:50,gp:5.51,margin:.110},
+];
+
+function fmt(v) { return '$' + Math.round(v).toLocaleString(); }
+function pct(v) { return v === null ? '—' : (v * 100).toFixed(1) + '%'; }
+function marginColor(m) {
+  if (m === null) return '#8c8b85';
+  if (m >= .15) return '#1D9E75';
+  if (m >= .08) return '#EF9F27';
+  return '#D85A30';
+}
+
+// Monthly aggregation
+const months = ['August','September','October','November','December'];
+const monthRev = {}, monthGP = {};
+months.forEach(m => { monthRev[m] = 0; monthGP[m] = 0; });
+data2025.forEach(d => { monthRev[d.month] += d.rev; monthGP[d.month] += d.gp; });
+
+// Chart 1: Monthly bar
+new Chart(document.getElementById('c1'), {
+  type: 'bar',
+  data: {
+    labels: months.map(m => m.slice(0,3)),
+    datasets: [
+      { label:'Revenue', data: months.map(m => +(monthRev[m]/1000).toFixed(1)), backgroundColor:'#378ADD', borderRadius:3 },
+      { label:'GP', data: months.map(m => +(monthGP[m]/1000).toFixed(1)), backgroundColor:'#1D9E75', borderRadius:3 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display:false }, tooltip: { callbacks: { label: ctx => ' $' + ctx.parsed.y.toFixed(1) + 'M' } } },
+    scales: {
+      x: { ticks: { color: textColor, font: { size:11 } }, grid: { display:false } },
+      y: { ticks: { color: textColor, font: { size:11 }, callback: v => '$' + v + 'M' }, grid: { color: gridColor } }
+    }
+  }
+});
+
+// Chart 2: Margin by deal
+const c2data = data2025.filter(d => d.margin > 0);
+new Chart(document.getElementById('c2'), {
+  type: 'bar',
+  data: {
+    labels: c2data.map(d => d.desc.length > 14 ? d.desc.slice(0,14) + '…' : d.desc),
+    datasets: [{ label:'Margin %', data: c2data.map(d => +(d.margin*100).toFixed(1)), backgroundColor: c2data.map(d => marginColor(d.margin)), borderRadius: 3 }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display:false }, tooltip: { callbacks: { label: ctx => ctx.parsed.x.toFixed(1) + '%' } } },
+    scales: {
+      x: { ticks: { color: textColor, font: { size:10 }, callback: v => v + '%' }, grid: { color: gridColor } },
+      y: { ticks: { color: textColor, font: { size:10 } }, grid: { display:false } }
+    }
+  }
+});
+
+// Chart 3: Donut
+new Chart(document.getElementById('c3'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Booked YTD','Pending YTD','Pre-Order Pipeline'],
+    datasets: [{ data: [2295.5, 1703.6, 6227.6], backgroundColor: ['#378ADD','#EF9F27','#9FE1CB'], borderWidth: 0 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display:false }, tooltip: { callbacks: { label: ctx => ' $' + ctx.parsed.toLocaleString() + 'K' } } },
+    cutout: '65%'
+  }
+});
+
+// Chart 4: Pre-order by customer
+const custMap = {};
+preOrders.forEach(p => {
+  if (!custMap[p.customer]) custMap[p.customer] = { rev:0, gp:0 };
+  custMap[p.customer].rev += p.rev;
+  custMap[p.customer].gp += p.gp;
+});
+const custs = Object.keys(custMap);
+new Chart(document.getElementById('c4'), {
+  type: 'bar',
+  data: {
+    labels: custs,
+    datasets: [
+      { label:'Revenue', data: custs.map(c => Math.round(custMap[c].rev)), backgroundColor:'#378ADD', borderRadius:3 },
+      { label:'Gross Profit', data: custs.map(c => Math.round(custMap[c].gp)), backgroundColor:'#1D9E75', borderRadius:3 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display:false }, tooltip: { callbacks: { label: ctx => ' $' + ctx.parsed.y.toLocaleString() + 'K' } } },
+    scales: {
+      x: { ticks: { color: textColor, font: { size:11 } }, grid: { display:false } },
+      y: { ticks: { color: textColor, font: { size:11 }, callback: v => '$' + v + 'K' }, grid: { color: gridColor } }
+    }
+  }
+});
+
+// Populate tables
+const tb25 = document.getElementById('table2025');
+data2025.forEach(d => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${d.month}</td><td style="color:var(--text-tertiary)">${d.invoice}</td><td>${d.desc}</td><td>${d.customer}</td><td>${d.rep}</td><td style="text-align:right">${fmt(d.rev)}</td><td style="text-align:right">${fmt(d.gp)}</td><td style="text-align:right"><span style="color:${marginColor(d.margin)};font-weight:500">${pct(d.margin)}</span></td>`;
+  tb25.appendChild(tr);
+});
+
+const tb26 = document.getElementById('table2026');
+data2026.forEach(d => {
+  const tr = document.createElement('tr');
+  const badge = d.month === 'Pending' ? 'badge-pending' : d.type === 'New' ? 'badge-new' : 'badge-used';
+  const label = d.month === 'Pending' ? 'Pending' : d.type;
+  tr.innerHTML = `<td>${d.month}</td><td style="color:var(--text-tertiary)">${d.invoice}</td><td>${d.desc}</td><td>${d.customer}</td><td>${d.rep}</td><td><span class="badge ${badge}">${label}</span></td><td style="text-align:right">${fmt(d.rev)}</td><td style="text-align:right"><span style="color:${marginColor(d.margin)};font-weight:500">${pct(d.margin)}</span></td>`;
+  tb26.appendChild(tr);
+});
+
+const tbPre = document.getElementById('tablePreOrders');
+preOrders.forEach(d => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${d.desc}</td><td>${d.customer}</td><td>${d.rep}</td><td style="color:var(--text-tertiary)">${d.delivery}</td><td style="text-align:right">${fmt(d.rev)}</td><td style="text-align:right">${fmt(d.gp)}</td><td style="text-align:right"><span style="color:${marginColor(d.margin)};font-weight:500">${pct(d.margin)}</span></td>`;
+  tbPre.appendChild(tr);
+});
+
+function showTab(name) {
+  ['overview','deals2025','deals2026','preorders'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === name ? '' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach((btn, i) => {
+    btn.classList.toggle('active', ['overview','deals2025','deals2026','preorders'][i] === name);
+  });
+}
+</script>
+</body>
+</html>
